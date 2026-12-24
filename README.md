@@ -145,10 +145,10 @@ Microsoft-Entra-IAM-Project/
 │
 ├── README.md
 │
-├── HR-Data/
-│   └── HR_Employee_Data_Sample.csv
+├
+│── HR_Employee_Data_Sample.csv
 │
-├── Scripts/
+_____
 │   ├── 01-HR-Data-Validation.ps1
 │   ├── 02-Create-Security-Groups.ps1
 │   ├── 03-Create-Employee.ps1
