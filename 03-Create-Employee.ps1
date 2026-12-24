@@ -1,77 +1,61 @@
-# Provision one employee: pass an EmployeeID from the sample HR CSV.
-param(
-    [Parameter(Mandatory = $true)]
-    [string]$EmployeeID,
 
-    [Parameter(Mandatory = $true)]
-    [string]$TenantDomain
-)
+# Microsoft Entra ID - Single Employee Provisioning
 
-$ErrorActionPreference = "Stop"
+# Step 1: Import HR employee data
+$HRData = Import-Csv "../HR-Data/HR_Employee_Data.csv"
 
-$CsvPath = Join-Path $PSScriptRoot "../HR-Data/HR_Employee_Data_Sample.csv"
-$HRData = Import-Csv -Path $CsvPath
-$Employee = $HRData | Where-Object EmployeeID -eq $EmployeeID
+# Step 2: Enter Employee ID
+$EmployeeID = "N001"
 
-if (-not $Employee) {
-    throw "EmployeeID '$EmployeeID' was not found in the HR CSV."
+# Step 3: Find employee details
+$Employee = $HRData | Where-Object {
+    $_.EmployeeID -eq $EmployeeID
 }
 
-$UPN = "$($Employee.EmployeeID.ToLower())@$TenantDomain"
+if (-not $Employee) {
+    Write-Host "Employee not found in HR data" -ForegroundColor Red
+    return
+}
 
-Connect-MgGraph -Scopes "User.ReadWrite.All", "Group.ReadWrite.All", "GroupMember.ReadWrite.All" -NoWelcome
+# Step 4: Generate User Principal Name
+$tenantDomain = "udhayakumarm29outlook.onmicrosoft.com"
 
+$UPN = "$($Employee.EmployeeID.ToLower())@$tenantDomain"
+
+# Step 5: Check whether user already exists
 $ExistingUser = Get-MgUser -Filter "userPrincipalName eq '$UPN'"
 
 if ($ExistingUser) {
-    $User = $ExistingUser
-    Write-Host "User already exists: $UPN" -ForegroundColor Yellow
-}
-else {
-    # Generate a temporary password in memory. It is not printed or saved.
-    $Bytes = New-Object byte[] 24
-    [System.Security.Cryptography.RandomNumberGenerator]::Fill($Bytes)
-    $TemporaryPassword = [Convert]::ToBase64String($Bytes) + "aA1!"
-
-    $PasswordProfile = @{
-        Password = $TemporaryPassword
-        ForceChangePasswordNextSignIn = $true
-    }
-
-    $User = New-MgUser `
-        -AccountEnabled:$true `
-        -DisplayName "$($Employee.FirstName) $($Employee.LastName)" `
-        -GivenName $Employee.FirstName `
-        -Surname $Employee.LastName `
-        -UserPrincipalName $UPN `
-        -MailNickname $Employee.EmployeeID.ToLower() `
-        -Department $Employee.Department `
-        -JobTitle $Employee.JobTitle `
-        -PasswordProfile $PasswordProfile
-
-    Remove-Variable TemporaryPassword, PasswordProfile, Bytes -ErrorAction SilentlyContinue
-    Write-Host "Created user: $UPN" -ForegroundColor Green
+    Write-Host "Employee account already exists: $UPN" -ForegroundColor Yellow
+    return
 }
 
-$GroupName = switch ($Employee.Department) {
-    "Network"      { "LAB-2026-Network" }
-    "Cybersecurity" { "LAB-2026-Cybersecurity" }
+# Step 6: Generate temporary password
+$Password = -join ((65..90) + (97..122) + (48..57) |
+    Get-Random -Count 16 | ForEach-Object {[char]$_})
+
+# Step 7: Configure password profile
+$PasswordProfile = @{
+    Password = $Password
+    ForceChangePasswordNextSignIn = $true
 }
 
-$Group = Get-MgGroup -Filter "displayName eq '$GroupName'"
-if (-not $Group) {
-    throw "Required group '$GroupName' was not found. Run 02-Create-Security-Groups.ps1 first."
-}
+# Step 8: Create employee account
+$User = New-MgUser `
+    -AccountEnabled:$true `
+    -DisplayName "$($Employee.FirstName) $($Employee.LastName)" `
+    -GivenName $Employee.FirstName `
+    -Surname $Employee.LastName `
+    -UserPrincipalName $UPN `
+    -MailNickname $Employee.EmployeeID.ToLower() `
+    -Department $Employee.Department `
+    -JobTitle $Employee.JobTitle `
+    -PasswordProfile $PasswordProfile
 
-$Members = Get-MgGroupMember -GroupId $Group.Id -All
-if ($Members.Id -contains $User.Id) {
-    Write-Host "User is already a member of $GroupName." -ForegroundColor Yellow
-}
-else {
-    New-MgGroupMemberByRef `
-        -GroupId $Group.Id `
-        -OdataId "https://graph.microsoft.com/v1.0/directoryObjects/$($User.Id)"
-    Write-Host "Added user to $GroupName." -ForegroundColor Green
-}
+# Step 9: Display provisioning result
+$User | Select-Object DisplayName,UserPrincipalName,Id,Department,JobTitle
 
-Write-Host "Single-user provisioning completed for $UPN."
+# Step 10: Clear temporary password variables
+Remove-Variable Password,PasswordProfile -ErrorAction SilentlyContinue
+
+Write-Host "Employee provisioning completed successfully." -ForegroundColor Green
