@@ -1,0 +1,12 @@
+mployeeID,FirstName,LastName,Department,JobTitle,Email
+N001,Naveen,Kumar,Network,Network Engineer,naveen@company.com
+N002,Arjun,Raj,Network,Network Engineer,arjun@company.com
+N003,Karthik,M,Network,Network Analyst,karthik@company.com
+N004,Suresh,Kumar,Network,Network Engineer,suresh@company.com
+N005,Praveen,S,Network,Network Analyst,praveen@company.com
+C001,Rahul,Kumar,Cybersecurity,Security Analyst,rahul@company.com
+C002,Vijay,Raj,Cybersecurity,Security Analyst,vijay@company.com
+C003,Manoj,M,Cybersecurity,SOC Analyst,manoj@company.com
+C004,Sanjay,Kumar,Cybersecurity,SOC Analyst,sanjay@company.com
+C005,Dinesh,S,Cybersecurity,Security Analyst,dinesh@company.com
+
